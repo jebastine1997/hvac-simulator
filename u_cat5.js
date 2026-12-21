@@ -22,7 +22,7 @@
     /* boosters: duty/standby on a pressure loop; low-level cut-out stops them at 15 % */
     const ok = (i) => !I.P[i].fail && I.pm[i] === 'auto', d = I.duty;
     const lowCut = I.lvl < 15 && !I.llF;
-    const pm = I.ptF ? 0 : I.p;
+    const pm = SIM.sensorRead(I,"cat5","discharge",I.ptF ? 0 : I.p);
     I.P.forEach((p, i) => { if (I.tripF[i] && !p.fail) p.fail = 'trip'; p.run = !lowCut && ((I.pm[i] === 'hand' && !p.fail) || (ok(i) && (i === d || !ok(d)))) ? 1 : 0; p.en = p.run && power ? 1 : 0; });
     if (I.P.some((p, i) => p.en && I.pm[i] === 'auto')) piStep(I.pi, I.sp - pm, 0.08, 6, dt, 0.2, 1); else I.pi.out = 0.6;
     I.P.forEach((p, i) => { const ref = p.en ? (I.pm[i] === 'hand' ? 1 : I.pi.out) : 0; p.spd += clamp(ref - p.spd, -dt / 3, dt / 3); });
@@ -120,3 +120,4 @@
   const trends = [{ lo: 0, hi: 100, fmt: (v) => v + ' %', series: [['Tank level', 'var(--cob)', (I) => I.lvl]] }, { lo: 0, hi: 30, fmt: (v) => v, series: [['Stored °C', 'var(--red)', (I) => I.Tw], ['20 °C limit', 'var(--amb)', () => 20, 1], ['Pressure bar ×4', 'var(--grn)', (I) => I.r.p * 4]] }];
   SIM.UNITS.cat5 = { id: 'cat5', name: 'Cat 5 break tank and boosters', group: 'Water', blurb: 'Fluid category 5 break tank with a Type AB air gap for the lab water, duty/standby boosters, and stored water temperature for Legionella control.', make, step, repair, clearHistory, view: { wide: 1, svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends } };
 })();
+

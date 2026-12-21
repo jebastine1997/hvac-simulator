@@ -29,8 +29,8 @@
     F.forEach((f, i) => (f.run = (I.fm[i] === 'hand' && !f.fail) || i === want ? 1 : 0));
     const anyEn = F.some((f) => f.en), autoEn = F.some((f, i) => f.en && I.fm[i] === 'auto');
     const r = I.r;
-    if (autoEn) piStep(I.piS, (r.Pm ?? I.Pp) + I.sp, 0.0005, 8, dt, 0.2, 1); else { I.piS.out = 0.45; I.piS.e = 0; }
-    if (anyEn) piStep(I.piB, I.vmin - (r.v ?? 0), 0.05, 6, dt, 0, 1); else I.piB.e = 0;
+    if (autoEn) piStep(I.piS, SIM.sensorRead(I,"strobic","plenum",r.Pm ?? I.Pp) + I.sp, 0.0005, 8, dt, 0.2, 1); else { I.piS.out = 0.45; I.piS.e = 0; }
+    if (anyEn) piStep(I.piB, I.vmin - SIM.sensorRead(I,"strobic","velocity",r.v ?? 0), 0.05, 6, dt, 0, 1); else I.piB.e = 0;
     D.f0.cmd = F[0].run; D.f1.cmd = F[1].run; D.ris.cmd = on || F.some((f) => f.run) ? 1 : 0; D.byp.cmd = anyEn ? I.piB.out : 0;
     for (const k in D) actStep(D[k], dt, I.pwrAct);
     F.forEach((f, i) => {
@@ -327,3 +327,4 @@
     view: { svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends },
   };
 })();
+

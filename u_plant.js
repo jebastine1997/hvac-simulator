@@ -41,7 +41,7 @@
     const pd = I.pduty, okp = (i) => !P[i].fail && I.pm[i] === 'auto';
     let pw = -1; if (on) { if (okp(pd)) pw = pd; else if (okp(1 - pd)) pw = 1 - pd; }
     P.forEach((p, i) => { if (p.trip && !p.fail) p.fail = 'trip'; p.run = (I.pm[i] === 'hand' && !p.fail) || i === pw ? 1 : 0; p.en = p.run && ppow && !(I.psys < 0.5 && !cool) ? 1 : 0; });
-    const dpm = I.dpFail ? 0 : r0.dPix ?? I.dpSP;
+    const dpm = SIM.sensorRead(I,cool?"chiller":"boiler","index-dp",I.dpFail ? 0 : r0.dPix ?? I.dpSP);
     if (P.some((p, i) => p.en && I.pm[i] === 'auto')) piStep(I.piP, I.dpSP - dpm, 0.004, 8, dt, 0.3, 1); else { I.piP.out = 0.6; I.piP.e = 0; }
     P.forEach((p, i) => { const ref = p.en ? (I.pm[i] === 'hand' ? I.ph[i] / 100 : I.piP.out) : 0; p.spd += clamp(ref - p.spd, -dt / 8, dt / 8); if (!p.en) p.spd = Math.max(0, p.spd - dt / 5); });
     /* ---------- loads: valves and their conductance ---------- */
@@ -109,7 +109,7 @@
       if (u.st === 'run' && !flow && !I.fsFail) { u.fail = 'flow'; u.st = 'off'; u.stopAt = I.t; logMsg(I, C.unit + ' ' + (i + 1) + ' tripped: lost water flow'); }
       let Q = 0;
       if (u.st === 'run' && power) {
-        const Tm = I.drift ? (cool ? 15 : 20) : u.Tl;
+        const Tm = SIM.sensorRead(I,cool?"chiller":"boiler","outlet-"+i,I.drift ? (cool ? 15 : 20) : u.Tl);
         u.u = u.mode === 'hand' ? clamp((u.hu ?? 100) / 100, 0.15, 1) : piStep(u.pi, sgn * (Tm - sp), 0.15, 60, dt, cool ? 0.15 : 0.2, 1);
         let capMax = I.C.cap;
         if (cool) capMax = clamp(I.C.cap * (1 - 0.015 * (I.Tamb - 25)), 0.4 * I.C.cap, 1.15 * I.C.cap) * I.charge;

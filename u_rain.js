@@ -17,7 +17,7 @@
     /* roof: 2000 m², runoff 0.8; the filter passes 90 % to the tank, or 30 % when blocked */
     const Qroof = rain * 2000 * 0.8 / 3600, Qtank = Qroof * (I.filtF ? 0.3 : 0.9);
     /* header tank control on its level switch (stuck fault reads 80 %) */
-    const hRead = I.hsF ? 95 : I.hl;
+    const hRead = SIM.sensorRead(I,"rain","header",I.hsF ? 95 : I.hl);
     if (hRead < 40) I.fill = 1; if (hRead > 90) I.fill = 0;
     if (I.lvl < 10) I.lock = 1; if (I.lvl > 15) I.lock = 0; /* dry-run float with hysteresis */
     const rainOK = !I.lock;
@@ -115,3 +115,4 @@
   const trends = [{ lo: 0, hi: 100, fmt: (v) => v + ' %', series: [['Rain tank', '#7fb7a7', (I) => I.lvl], ['Header tank', 'var(--cob)', (I) => I.hl]] }, { lo: 0, hi: 15, fmt: (v) => v, series: [['Rain mm/h', 'var(--mut)', (I) => I.r.rain], ['Top-up L/s', 'var(--red)', (I) => I.r.Qtop * 5]] }];
   SIM.UNITS.rain = { id: 'rain', name: 'Rainwater harvesting', group: 'Water', blurb: 'Roof rainwater to an underground tank, pumps, UV, header tank with mains top-up through an air gap, feeding WC flushing.', make, step, repair, clearHistory, view: { wide: 1, svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends } };
 })();
+

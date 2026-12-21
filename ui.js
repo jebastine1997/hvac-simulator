@@ -200,13 +200,14 @@
     const info = el('div', 'info'); mid.appendChild(info);
     const inav = el('div', 'tabs'); info.appendChild(inav);
     const panes = {};
-    [['now', 'What is happening'], ['pts', 'BMS points'], ['trd', 'Trends'], ['lrn', 'Learn']].forEach(([k, l], i) => {
+    [['now', 'What is happening'], ['pts', 'BMS points'], ...(SIM.INSTRUMENTS?.[def.devOf||def.id] ? [['io','Field I/O']] : []), ['trd', 'Trends'], ['lrn', 'Learn']].forEach(([k, l], i) => {
       const b = el('button', i ? '' : 'on', l); b.type = 'button'; b.dataset.k = k; inav.appendChild(b);
       const p = el('div', 'pane' + (i ? '' : ' on')); info.appendChild(p); panes[k] = p;
       b.onclick = () => { [...inav.children].forEach((c) => c.classList.toggle('on', c === b)); Object.values(panes).forEach((x) => x.classList.toggle('on', x === p)); update(); };
     });
     panes.now.innerHTML = '<div class="wtxt"></div><p class="hint">Hover over, or tap, any part of the drawing or any gauge for details.</p>';
     panes.pts.innerHTML = '<div class="pt2"></div>';
+    const refreshIO=panes.io?SIM.fieldPanel(panes.io,def,I):null;
     const tr = def.view.trends || [];
     panes.trd.innerHTML = '<div class="trend-tools"><label>Time range <select id="trendspan"><option value="300">5 min</option><option value="900">15 min</option><option value="3600" selected>60 min</option></select></label><button class="btn" id="trendexport">Export trend CSV</button></div>' + tr.map((c, i) => '<div class="lg">' + c.series.map((s) => '<span><i style="background:' + s[1] + '"></i>' + esc(s[0]) + '</span>').join('') + '</div><svg class="trc" data-i="' + i + '" height="140"></svg>').join('');
     panes.trd.querySelector('#trendspan').onchange=()=>update();
@@ -269,6 +270,7 @@
       /* info panes */
       if (panes.now.classList.contains('on')) panes.now.firstChild.innerHTML = def.view.explain(I).map((x) => '<p>' + x + '</p>').join('');
       if (panes.pts.classList.contains('on')) { const P = def.view.points(I), h = Math.ceil(P.length / 2), tb = (a) => '<table>' + a.map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table>'; panes.pts.firstChild.innerHTML = tb(P.slice(0, h)) + tb(P.slice(h)); }
+      if (panes.io?.classList.contains('on')) refreshIO();
       if (panes.trd.classList.contains('on')) panes.trd.querySelectorAll('.trc').forEach((s) => { const i = +s.dataset.i; const span=+panes.trd.querySelector('#trendspan').value; const H=SIM.seriesHistory(def,I),pts=H.values.map((p,j)=>({v:p[i],t:H.times[j]})).filter(p=>p.v&&p.t>=I.t-span);chart(s,tr[i],pts.map(p=>p.v),span,pts.map(p=>p.t),I.t); });
       syncC();
       if (tipK && tipSrc === tipsSrc) showTip();

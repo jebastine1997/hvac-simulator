@@ -32,7 +32,7 @@
     const chwT = X.chw.T, lthwT = X.lthw.T;
     /* --- each zone controller works on its SENSOR reading --- */
     Z.forEach((z, i) => {
-      const s = sensed(I, i), bad = s < -20 || s > 60;
+      const s = SIM.sensorRead(I,"office","zone-"+i,sensed(I, i)), bad = s < -20 || s > 60;
       if (bad) { z.cd = 0; z.hd = 0; return; } /* out of range: controller goes to its fail-safe (heating and cooling off) */
       const e = s - I.sp;
       const u = piStep(z.pi, e, 0.25, 300, dt, -1, 1);
@@ -46,13 +46,13 @@
     if (F.vav0) D.v0.stuck = 1;
     /* --- VAV and CAV airflow from duct static --- */
     const Ps = I.Ps, qv = [0, 1].map((i) => KD * cd(D['v' + i].pos, 1) * sq(Math.max(Ps, 0)));
-    [0, 1].forEach((i) => { const z = Z[i], d = ZD[i], qsp = d.qmin + z.cd * (d.qmax - d.qmin), meas = qv[i] * (i === 1 && F.vav1fs ? 0.3 : 1); D['v' + i].cmd = on ? clamp(D['v' + i].cmd + dt * 0.02 * (qsp - meas), 0, 1) : 0; z.qsp = qsp; z.meas = meas; });
+    [0, 1].forEach((i) => { const z = Z[i], d = ZD[i], qsp = d.qmin + z.cd * (d.qmax - d.qmin), meas = SIM.sensorRead(I,"office","vav-"+i,qv[i] * (i === 1 && F.vav1fs ? 0.3 : 1)); D['v' + i].cmd = on ? clamp(D['v' + i].cmd + dt * 0.02 * (qsp - meas), 0, 1) : 0; z.qsp = qsp; z.meas = meas; });
     const qcav = on && I.fan.spd > 0.05 ? (F.cav ? ZD[4].q * 1.6 * sq(Math.max(Ps, 0) / 250) : ZD[4].q * clamp(Ps / 80, 0, 1)) : 0;
     const Qt = qv[0] + qv[1] + qcav;
     /* --- office AHU --- */
     const f = I.fan; if (I.fanTrip && !f.fail) f.fail = 'trip';
     f.en = on && !f.fail ? 1 : 0;
-    if (f.en) piStep(I.piP, I.ps - Ps, 0.0008, 10, dt, 0.25, 1); else { I.piP.out = 0.6; }
+    if (f.en) piStep(I.piP, I.ps - SIM.sensorRead(I,"office","static",Ps), 0.0008, 10, dt, 0.25, 1); else { I.piP.out = 0.6; }
     f.spd += clamp((f.en ? I.piP.out : 0) - f.spd, -dt / 15, dt / 15);
     if (I.filt) I.L += (9 - I.L) * Math.min(1, dt / 60);
     const PsT = Math.max(0, 900 * f.spd * f.spd - (12 + 4 * I.L) * Qt * Qt);
@@ -67,7 +67,7 @@
     const QaC = f.spd > 0.05 ? hx(25, Ca, CW * fC('ac'), Tmix, chwT) : 0;
     const QaH = f.spd > 0.05 ? hx(10, Ca, CW * fH('ah'), lthwT, Tmix) : 0;
     const Tsa = f.spd > 0.05 ? Tmix - QaC / Ca + QaH / Ca : Tret;
-    if (on && f.spd > 0.05) { piStep(I.piC, Tsa - I.sat, 0.04, 60, dt, 0, 1); piStep(I.piH, I.sat - 0.5 - Tsa, 0.04, 60, dt, 0, 1); D.ac.cmd = I.piC.out; D.ah.cmd = I.piH.out; } else { D.ac.cmd = 0; D.ah.cmd = 0; }
+    if (on && f.spd > 0.05) { piStep(I.piC, SIM.sensorRead(I,"office","sat",Tsa) - I.sat, 0.04, 60, dt, 0, 1); piStep(I.piH, I.sat - 0.5 - SIM.sensorRead(I,"office","sat",Tsa), 0.04, 60, dt, 0, 1); D.ac.cmd = I.piC.out; D.ah.cmd = I.piH.out; } else { D.ac.cmd = 0; D.ah.cmd = 0; }
     for (const k in D) actStep(D[k], dt, I.pwrAct);
     /* --- zone heat balances --- */
     const sun = occ ? clamp((Tout - 2) * 0.6, 0, 12) : 0;
@@ -179,3 +179,4 @@
   function I0series() { return [0, 1, 2, 3, 4].map((i) => [ZD[i].n.split(' (')[0], ['var(--cob)', 'var(--red)', 'var(--grn)', 'var(--amb)', '#8a5cf6'][i], (I) => I.Z[i].T]).concat([['Setpoint', 'var(--mut)', (I) => I.sp, 1]]); }
   SIM.UNITS.office = { id: 'office', name: 'Office floor: sensors, VAV, CAV and FCUs', group: 'Ventilation', blurb: 'An office floor with its AHU, two VAV boxes with radiators, two fan coil units, a CAV meeting room, and a temperature sensor in every zone. Find faults the BMS does not see.', make, step, repair, clearHistory, sensed, ZD, view: { wide: 1, svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends } };
 })();
+

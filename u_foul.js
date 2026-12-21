@@ -15,7 +15,7 @@
     I.t += dt;
     const power = ext ? ext.power !== false : true;
     const Qin = (ext ? ext.inflow : I.sup.inflow) + (I.ev ? 6 : 0);
-    const meas = I.lsF ? 30 : I.lvl;
+    const meas = SIM.sensorRead(I,"foul","level",I.lsF ? 30 : I.lvl);
     /* control on the level sensor, with float switches as back-up */
     const d = I.duty, sb = 1 - d, ok = (i) => !I.P[i].fail && I.mode[i] === 'auto';
     if (meas > 50 && !I.on1) { I.on1 = 1; }
@@ -129,3 +129,4 @@
   const trends = [{ lo: 0, hi: 100, fmt: (v) => v + ' %', series: [['Real level', '#8b6b3e', (I) => I.lvl], ['Sensor', 'var(--cob)', (I) => I.r.meas], ['High level 85 %', 'var(--red)', () => 85, 1]] }, { lo: 0, hi: 25, fmt: (v) => v, series: [['Inflow L/s', 'var(--amb)', (I) => I.r.Qin], ['Pumped L/s', 'var(--grn)', (I) => I.r.Qout], ['Pump 1 A', 'var(--red)', (I) => I.amp[0]]] }];
   SIM.UNITS.foul = { id: 'foul', name: 'Foul water pumping station', group: 'Water', blurb: 'Wet well with duty and assist submersible pumps, level sensor and back-up floats. Rags, blockages, sensor failures and overflowing sewage.', make, step, repair, clearHistory, view: { wide: 1, svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends } };
 })();
+

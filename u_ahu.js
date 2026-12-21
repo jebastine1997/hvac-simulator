@@ -30,7 +30,7 @@
     fan.en = fan.run && !fan.trip && D.fa.pos > 0.9 && power ? 1 : 0;
     if (fan.run && !fan.en && power && !fan.trip) { fan.wait += dt; if (fan.wait > 45) fan.fail = 'damper'; } else fan.wait = 0;
     if (fan.en) {
-      const ref = I.mode === 'hand' ? I.fh / 100 : piStep(I.piP, I.ps - (r0.ps ?? 0), 0.0006, 6, dt, 0.2, 1);
+      const ref = I.mode === 'hand' ? I.fh / 100 : piStep(I.piP, I.ps - SIM.sensorRead(I,"ahu","static",r0.ps ?? 0), 0.0006, 6, dt, 0.2, 1);
       fan.spd += clamp(ref - fan.spd, -dt / 15, dt / 15);
     } else { fan.spd = Math.max(0, fan.spd - dt / 10); I.piP.out = 0.6; I.piP.e = 0; }
     /* airflow */
@@ -58,12 +58,12 @@
     const w2 = QCs > 0.5 ? Math.min(w0, wFromRH(T2, 95)) : w0, mcond = 1.2 * Q * (w0 - w2), QC = QCs + mcond * 2450;
     const flowR = I.burst ? 0 : X.lthw.flowR, QR = Q > 0.02 ? hx(4, Ca, 4.19 * flowR, TH, T2) : 0, T3 = Ca > 0 ? T2 + QR / Ca : T2;
     const mS = X.steamOK && fan.en && Q > 0.1 ? 0.015 * D.hum.pos : 0, w3 = Q > 0.1 ? w2 + mS / (1.2 * Q) : w2;
-    const T4 = Ca > 0 ? T3 + fanKW / Ca : T3, SATm = T4 + (I.drift ? 5 : 0);
+    const T4 = Ca > 0 ? T3 + fanKW / Ca : T3, SATm = SIM.sensorRead(I,"ahu","sat",T4 + (I.drift ? 5 : 0));
     /* controls */
-    const RHr = RHfromW(I.room.T, I.room.w);
+    const RHr = SIM.sensorRead(I,"ahu","rh",RHfromW(I.room.T, I.room.w));
     if (fan.en) {
       const u = piStep(I.piT, I.sat - SATm, 0.06, 40, dt, -1, 1);
-      D.hv.cmd = I.Tamb < I.preSP + 2 ? piStep(I.piH, I.preSP - T1, 0.05, 30, dt, 0, 1) : 0;
+      D.hv.cmd = I.Tamb < I.preSP + 2 ? piStep(I.piH, I.preSP - SIM.sensorRead(I,"ahu","pre",T1), 0.05, 30, dt, 0, 1) : 0;
       D.rv.cmd = Math.max(0, u); D.cv.cmd = Math.max(0, -u);
       D.cv.cmd = Math.max(D.cv.cmd, piStep(I.piDH, RHr - I.rhHi, 0.05, 60, dt, 0, 1));
       D.hum.cmd = X.steamOK ? piStep(I.piRH, I.rhLo - RHr, 0.05, 60, dt, 0, 1) : 0;

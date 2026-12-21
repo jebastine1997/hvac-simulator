@@ -19,14 +19,14 @@
  fields:[['sp','Room temperature target',18,26,.5,'°C'],['dpSP','Pressure target',5,25,1,'Pa'],['flowSP','Supply airflow target',.5,1.8,.05,'m³/s'],['hand','Hand fan command',0,100,5,'%'],['occupancy','Internal load multiplier',0,2,.1,'×']],
  supplies:[['outside','Outside air',-10,35,1,'°C'],['chw','CHW temperature',4,24,1,'°C'],['lthw','LTHW temperature',20,80,1,'°C']],
  faults:{door:'Door held open',filter:'HEPA filter loaded',fanFail:'Supply VSD trip',extractFail:'Extract fan trip',dpBias:'Pressure sensor offset',coilFail:'Coil valve unresponsive'},
- tick(I,dt,E){const power=E.power!==false,run=power&&I.mode!=='off'&&!E.fire, area=I.door?.18:.02, pMeas=I.dp+(I.dpBias?12:0);
+ tick(I,dt,E){const power=E.power!==false,run=power&&I.mode!=='off'&&!E.fire, area=I.door?.18:.02, pMeas=SIM.sensorRead(I,"cleanroom","pressure",I.dp+(I.dpBias?12:0));
    const target=run&&!I.fanFail?(I.mode==='hand'?1.8*I.hand/100:I.flowSP):0;
    I.supply=lag(I.supply,target*(I.filter?.67:1),dt,5);
    const offset=.65*.02*Math.sqrt(2*I.dpSP/1.2), request=run&&!I.extractFail?clamp(I.supply-offset+(pMeas-I.dpSP)*.003,0,1.8):0;
    I.extract=lag(I.extract,request,dt,5);
    I.dp=lag(I.dp,clamp(SIM.orificePressure(I.supply-I.extract,area),-150,150),dt,1.5);
    const Tmix=.25*(E.outside??I.outside)+.75*I.T, ca=1.2*1.006*I.supply;
-   I.valve=lag(I.valve,run&&!I.coilFail?clamp((I.sp-I.T)*.3,-1,1):0,dt,20);
+   I.valve=lag(I.valve,run&&!I.coilFail?clamp((I.sp-SIM.sensorRead(I,"cleanroom","room",I.T))*.3,-1,1):0,dt,20);
    const kvC=.26*eqpc(Math.max(0,-I.valve)),kvH=.16*eqpc(Math.max(0,I.valve));
    const cw=E.cw??kvC*Math.sqrt(60),hw=E.hw??kvH*Math.sqrt(60);
    const QC=hx(5,ca,4.18*cw,Tmix,E.chw??I.chw), QH=hx(4,ca,4.18*hw,E.lthw??I.lthw,Tmix);
@@ -41,7 +41,7 @@
  aircomp:{name:'Instrument air compressors',short:'Instrument air',blurb:'Duty/standby compressors, receiver, dryer, demand and leakage.',stages:['Compressor A','Compressor B','Dryer + receiver','Instrument users'],desc:'Receiver pressure follows an isothermal free-air mass balance; compression power is ideal isothermal work divided by assumed overall efficiency. It is not a pressure vessel design tool.',init:()=>({...common(),sp:7,deadband:.6,demand:1600,lead:0,leak:false,tripA:false,tripB:false,dryer:false,sensor:false,p:8,dp:-35,on:[false,false],timer:0}),
  fields:[['sp','Header pressure target',5,8,.1,'bar(g)'],['deadband','Control differential',.3,1,.1,'bar'],['demand','Free-air demand',300,3600,100,'L/min'],['hand','Hand capacity',0,100,5,'%']],
  extra:I=>[seg(I,'lead','Duty compressor',[[0,'A'],[1,'B']])], faults:{leak:'Distribution air leak',tripA:'Compressor A trip',tripB:'Compressor B trip',dryer:'Dryer failure',sensor:'Pressure transmitter bias'},
- tick(I,dt,E){const power=E.power!==false,pm=I.p-1+(I.sensor?1:0),fail=[I.tripA,I.tripB],d=I.demand*(E.occ===0?.45:1)/60000,leak=I.leak?.04*Math.sqrt(Math.max(0,(I.p-1)/7)):0;
+ tick(I,dt,E){const power=E.power!==false,pm=SIM.sensorRead(I,"aircomp","receiver",I.p-1+(I.sensor?1:0)),fail=[I.tripA,I.tripB],d=I.demand*(E.occ===0?.45:1)/60000,leak=I.leak?.04*Math.sqrt(Math.max(0,(I.p-1)/7)):0;
     I.on=I.on.map((on,j)=>{if(!power||I.mode==='off'||fail[j])return false;if(I.mode==='hand')return j===I.lead;const lower=j===I.lead?I.sp-I.deadband/2:I.sp-I.deadband;if(pm<lower)return true;if(pm>I.sp+I.deadband/2)return false;return on;});
     if(I.p>=10)I.on=[false,false];const delivered=I.on.filter(Boolean).length*.045*(I.mode==='hand'?I.hand/100:1);
     I.p=clamp(SIM.receiverStep(I.p,delivered,d+leak+Math.max(0,I.p-10)*.08,2.5,dt),1,10.5);
@@ -55,7 +55,7 @@
  fields:[['demand','Lab demand',0,25,1,'L/min'],['recovery','Membrane recovery',40,80,5,'%'],['feed','Feed flow',10,35,1,'L/min'],['sp','Tank level target',40,85,5,'%'],['hand','Hand feed command',0,100,5,'%']],
  supplies:[['conductivity','Feed conductivity',100,800,25,'µS/cm']],
  faults:{membrane:'Membrane rejection degraded',pumpFail:'Distribution pump trip',filter:'Feed filter blocked',feedFail:'Feed water isolated',sensor:'Level transmitter bias'},
- tick(I,dt,E){const power=E.power!==false,water=E.water!==false&&!I.feedFail,meas=I.level+(I.sensor?15:0);if(!power||!water||I.mode==='off')I.run=false;else if(I.mode==='hand')I.run=true;else if(meas<I.sp-8)I.run=true;else if(meas>I.sp||I.level>98)I.run=false;
+ tick(I,dt,E){const power=E.power!==false,water=E.water!==false&&!I.feedFail,meas=SIM.sensorRead(I,"ro","level",I.level+(I.sensor?15:0));if(!power||!water||I.mode==='off')I.run=false;else if(I.mode==='hand')I.run=true;else if(meas<I.sp-8)I.run=true;else if(meas>I.sp||I.level>98)I.run=false;
     const feed=I.run?I.feed*(I.filter?.35:1)*(I.mode==='hand'?I.hand/100:1):0, raw=feed*I.recovery/100, cq=I.conductivity*(I.membrane?.20:.02), product=cq>30?0:raw;
     const demand=I.demand*(E.occ===0?.2:1),delivered=power&&!I.pumpFail&&I.level>2?demand:0;
     const V=I.level*10;I.quality=clamp(I.quality+dt*(product/60)*(cq-I.quality)/Math.max(10,V),0,1000);
@@ -78,7 +78,7 @@
  fields:[['sp','Chamber setpoint',-30,-10,1,'°C'],['load','Sample thermal mass',20,150,5,'kg'],['hand','Hand capacity',0,100,5,'%']],
  supplies:[['ambient','Plant room ambient',12,40,1,'°C']],
  faults:{door:'Door held open',compressor:'Refrigeration compressor failed',sensor:'Air temperature sensor bias',seal:'Door gasket damaged'},
- tick(I,dt,E){const power=E.power!==false,ambient=E.ambient??I.ambient,meas=I.T+(I.sensor?5:0);if(!power||I.mode==='off'||I.compressor)I.run=false;else if(I.mode==='hand'||(meas>I.sp+1&&I.offFor>=90))I.run=true;else if(meas<I.sp-1)I.run=false;
+ tick(I,dt,E){const power=E.power!==false,ambient=E.ambient??I.ambient,meas=SIM.sensorRead(I,"coldstore","air",I.T+(I.sensor?5:0));if(!power||I.mode==='off'||I.compressor)I.run=false;else if(I.mode==='hand'||(meas>I.sp+1&&I.offFor>=90))I.run=true;else if(meas<I.sp-1)I.run=false;
     I.offFor=I.run?0:I.offFor+dt;const gain=(.022+(I.seal?.04:0)+(I.door?.17:0))*(ambient-I.T),cool=I.run?2.6*(I.mode==='hand'?I.hand/100:1):0,exchange=.035*(I.sample-I.T);
     I.T+=dt*(gain+exchange-cool)/120;I.sample+=dt*(-exchange)/(I.load*2.1);const kw=cool/1.2+(power?.05:0);
     return {power,kw,primary:I.T,secondary:I.sample,tertiary:kw,temperature:I.T,measured:meas,sample:I.sample,cooling:cool,heatGain:gain,running:I.run?1:0};
