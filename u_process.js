@@ -32,7 +32,7 @@
       I.Ts = lag(I.Ts, TsNew, dt, CLOOP / (CW * flow) / 4);
       I.Teq = lag(I.Teq, I.Tr + 3, dt, 30);
     } else { I.Teq += (P * dt) / CEQ; I.Teq = Math.max(I.Teq, I.Ts); I.Ts = lag(I.Ts, 20, dt, 1800); I.Tr = I.Ts; }
-    D.v.cmd = F.some((f) => f.en) ? piStep(I.pi, I.Ts - I.sp, 0.1, 40, dt, 0, 1) : 0;
+    D.v.cmd = F.some((f) => f.en) ? piStep(I.pi, SIM.sensorRead(I,"process","supply",I.Ts) - I.sp, 0.1, 40, dt, 0, 1) : 0;
     for (const k in D) actStep(D[k], dt, I.pwrAct);
     /* equipment interlock: trips the equipment on low flow or high water temperature */
     const bad = flow < 1.5 || I.Ts > 22;
@@ -132,3 +132,4 @@
   const trends = [{ lo: 0, hi: 40, fmt: (v) => v + ' °C', series: [['Supply', 'var(--cob)', (I) => I.Ts], ['Return', 'var(--red)', (I) => I.Tr], ['Equipment', 'var(--amb)', (I) => I.Teq], ['CHW', 'var(--cold)', (I) => I.r.chwT, 1]] }, { lo: 0, hi: 100, fmt: (v) => v, series: [['Valve %', 'var(--grn)', (I) => I.acts.v.pos * 100], ['Flow kg/s ×20', 'var(--cob)', (I) => I.r.flow * 20], ['Pressure bar ×30', '#8a5cf6', (I) => I.psys * 30]] }];
   SIM.UNITS.process = { id: 'process', name: 'Process cooling', group: 'Water', blurb: 'Closed process loop for lab equipment: plate heat exchanger from chilled water, duty/standby pumps, expansion vessel and the equipment interlock.', make, step, repair, clearHistory, view: { wide: 1, svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends } };
 })();
+

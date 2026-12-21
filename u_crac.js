@@ -28,7 +28,7 @@
     const Qc = [0, 1].map((i) => { const Ca = 1.2 * 1.006 * Qair[i]; return Qair[i] > 0.1 ? hx(UA, Ca, 4.19 * flows[i], I.Tr, chwT) : 0; });
     const Ts = [0, 1].map((i) => (Qair[i] > 0.1 ? I.Tr - Qc[i] / (1.2 * 1.006 * Qair[i]) : I.Tr));
     /* each CRAC controls its own supply air temperature */
-    [0, 1].forEach((i) => { const m = Ts[i] + (I.drift ? -4 : 0); D['v' + i].cmd = F[i].en ? piStep(I.pi[i], m - I.sat, 0.08, 30, dt, 0, 1) : 0; });
+    [0, 1].forEach((i) => { const m = SIM.sensorRead(I,"crac","sat-"+i,Ts[i] + (I.drift ? -4 : 0)); D['v' + i].cmd = F[i].en ? piStep(I.pi[i], m - I.sat, 0.08, 30, dt, 0, 1) : 0; });
     for (const k in D) actStep(D[k], dt, I.pwrAct);
     /* room heat balance */
     const QaT = Qair[0] + Qair[1], Tsup = QaT > 0.1 ? (Qair[0] * Ts[0] + Qair[1] * Ts[1]) / QaT : I.Tr;
@@ -130,3 +130,4 @@
   const trends = [{ lo: 10, hi: 45, fmt: (v) => v + ' °C', series: [['Server inlet', 'var(--red)', (I) => I.r.Tin], ['Room return', 'var(--amb)', (I) => I.Tr], ['Supply air', 'var(--cob)', (I) => I.r.Tsup], ['CHW', 'var(--cold)', (I) => I.r.chwT, 1]] }, { lo: 0, hi: 120, fmt: (v) => v, series: [['IT load kW', 'var(--ink)', (I) => I.r.P], ['Cooling kW', 'var(--cob)', (I) => I.r.Q], ['CRAC 1 valve %', 'var(--grn)', (I) => I.acts.v0.pos * 100], ['CRAC 2 valve %', '#8a5cf6', (I) => I.acts.v1.pos * 100]] }];
   SIM.UNITS.crac = { id: 'crac', name: 'Server room CRAC', group: 'Ventilation', blurb: 'Two chilled-water CRAC units (duty and standby) cooling a server room with hot and cold aisles. The servers shut down at 35 °C.', make, step, repair, clearHistory, view: { wide: 1, svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends } };
 })();
+

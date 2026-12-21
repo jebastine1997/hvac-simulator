@@ -38,8 +38,8 @@ var SIM = globalThis.SIM || (globalThis.SIM = {});
   function motorStep(m, kw, rated, dt, running) { const tg = running ? 40 + 70 * (kw / rated) ** 2 : 15; m.T += ((tg - m.T) * dt) / 120; }
   /* fan / pump drive */
   const drive = () => ({ run: 0, en: 0, spd: 0, trip: 0, fail: '', wait: 0, proof: 0 });
-  function logOnce(I, k, msg) { if (!I.flags[k]) { I.flags[k] = 1; I.log.unshift({ t: I.t, msg }); } }
-  function logMsg(I, msg) { I.log.unshift({ t: I.t, msg }); if (I.log.length > 80) I.log.pop(); }
+  function logOnce(I,k,msg){if(!I.flags[k]){I.flags[k]=1;logMsg(I,msg);}}
+  function logMsg(I, msg) { I.log.unshift({ t: I.t, msg }); if (I.log.length > 500) I.log.pop(); }
   const f1 = (v) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1), pc = (v) => Math.round(v * 100) + ' %';
   /* base instance */
   const base = (x) => Object.assign({ t: 0, log: [], flags: {}, since: {}, hist: [], r: {} }, x);
@@ -74,3 +74,4 @@ var SIM = globalThis.SIM || (globalThis.SIM = {});
     auto: (l, fn, ok) => ({ l, go: (I) => { fn(I); return 'Done.'; }, ok }),
   };
 })();
+
