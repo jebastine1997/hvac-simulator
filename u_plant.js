@@ -104,7 +104,7 @@
           else { u.st = 'run'; u.starts.push(I.t); u.pi.out = 0.3; }
         }
       }
-      if (u.st === 'cyc') { if ((cool ? Tin > sp + 1 : Tin < sp - 2) && I.t - u.stopAt > (cool ? 180 : 60)) u.st = 'start', (u.tmr = 0); }
+      if (u.st === 'cyc') { if ((cool ? Tin > sp + 1 : Tin < sp - 2) && I.t - u.stopAt > (cool ? 180 : 600)) u.st = 'start', (u.tmr = 0); }
       if (u.st === 'run' && !cool && (u.flameF || I.gasOff)) { u.fail = 'flame'; u.st = 'off'; u.stopAt = I.t; logMsg(I, 'Boiler ' + (i + 1) + ' lockout: flame lost while firing' + (I.gasOff ? ' (gas supply failed)' : '')); }
       if (u.st === 'run' && !flow && !I.fsFail) { u.fail = 'flow'; u.st = 'off'; u.stopAt = I.t; logMsg(I, C.unit + ' ' + (i + 1) + ' tripped: lost water flow'); }
       let Q = 0;
@@ -143,10 +143,11 @@
     });
     const Tlm = Fp > 0 ? Tlm_num.reduce((a, [f, T]) => a + f * T, 0) / Fp : I.Tsup;
     /* ---------- secondary temperatures ---------- */
-    const TsupT = Fp > 0 ? (Fd >= 0 ? Tlm : (Fp * Tlm + -Fd * I.Tret) / Math.max(Fs, 0.01)) : I.Tret;
+    const unassisted = Fp > 0 ? (Fd >= 0 ? Tlm : (Fp * Tlm + -Fd * I.Tret) / Math.max(Fs, 0.01)) : I.Tret;
+    const assist = ext && ext.assist && Fs>0.05 ? Math.min(ext.assist, Math.max(0,Qtot), Math.max(0,sgn*(unassisted-sp)*CW*Fs)) : 0;
+    const TsupT=unassisted-sgn*assist/(CW*Math.max(Fs,.05));
     I.Tsup = lag(I.Tsup, Fs > 0.05 || Fp > 0 ? TsupT : I.Tsup, dt, 30);
-    const assist = ext && ext.assist ? Math.min(ext.assist, Qtot) : 0;
-    const TretT = Fs > 0.05 ? I.Tsup + (sgn * (Qtot - assist)) / (CW * Fs) : cool ? I.Tret + (Qtot > 0 ? 0 : 0) : I.Tret;
+    const TretT = Fs > 0.05 ? I.Tsup + (sgn * Qtot) / (CW * Fs) : cool ? I.Tret + (Qtot > 0 ? 0 : 0) : I.Tret;
     I.Tret = Fs > 0.05 ? lag(I.Tret, TretT, dt, 60) : lag(I.Tret, cool ? 22 : 30, dt, 900);
     if (Fs <= 0.05 && Fp <= 0) I.Tsup = lag(I.Tsup, cool ? 22 : 30, dt, 900);
     if (!cool) { I.Tsup = Math.max(I.Tsup, 1); I.Tret = Math.max(I.Tret, 1); } /* indoor pipework: the water does not go below freezing in the mains */
@@ -345,3 +346,4 @@
   SIM.UNITS.chiller = mk('cool');
   SIM.UNITS.boiler = mk('heat');
 })();
+

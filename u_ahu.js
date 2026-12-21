@@ -57,7 +57,7 @@
     const QCs = Q > 0.02 ? hx(10, Ca, 4.19 * flowC, T1, TC) : 0, T2 = Ca > 0 ? T1 - QCs / Ca : T1;
     const w2 = QCs > 0.5 ? Math.min(w0, wFromRH(T2, 95)) : w0, mcond = 1.2 * Q * (w0 - w2), QC = QCs + mcond * 2450;
     const flowR = I.burst ? 0 : X.lthw.flowR, QR = Q > 0.02 ? hx(4, Ca, 4.19 * flowR, TH, T2) : 0, T3 = Ca > 0 ? T2 + QR / Ca : T2;
-    const mS = X.steamOK ? 0.015 * D.hum.pos : 0, w3 = Q > 0.1 ? w2 + mS / (1.2 * Q) : w2;
+    const mS = X.steamOK && fan.en && Q > 0.1 ? 0.015 * D.hum.pos : 0, w3 = Q > 0.1 ? w2 + mS / (1.2 * Q) : w2;
     const T4 = Ca > 0 ? T3 + fanKW / Ca : T3, SATm = T4 + (I.drift ? 5 : 0);
     /* controls */
     const RHr = RHfromW(I.room.T, I.room.w);
@@ -70,7 +70,7 @@
     } else { D.hv.cmd = T0 < 5 ? 1 : 0; D.rv.cmd = 0; D.cv.cmd = 0; D.hum.cmd = 0; I.piT.e = 0; I.piDH.out = 0; I.piRH.out = 0; }
     if (I.frost) D.hv.cmd = 1;
     D.fa.cmd = fan.run ? 1 : 0;
-    for (const k in D) actStep(D[k], dt, I.pwrAct);
+    for (const k in D) { const a=D[k]; const saved=a.man; if((I.frost && (k==='hv'||k==='fa'))||(stopCE&&k==='fa'))a.man=0; actStep(a,dt,I.pwrAct||!power); a.man=saved; }
     /* lab room */
     const occ = X.occ, gains = occ ? 15 : 4, lat = occ ? 0.0015 : 0.0003, Tc = 20;
     I.room.T += ((Ca * (T4 - I.room.T) + gains + 0.4 * (T0 - I.room.T) + 0.36 * (Tc - I.room.T)) * dt) / CROOM;
@@ -286,3 +286,4 @@
   ];
   SIM.UNITS.ahu = { id: 'ahu', name: 'Lab supply AHU', group: 'Ventilation', blurb: '100 % fresh-air AHU: damper, filter, heating coil with frost stat, cooling coil with condensate pump, steam humidifier, supply fan and the lab it serves.', make, step, repair, clearHistory, view: { wide: 1, svg, draw, tips, gauges, points, alarms, explain, controls, learn, zones, trends } };
 })();
+

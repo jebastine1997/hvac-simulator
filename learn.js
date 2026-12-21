@@ -44,10 +44,18 @@
       ['F-gas and refrigerants', 'Leak checks and who may work on refrigerant circuits.', 'chiller', 'Refrigerant leak'],
       ['Generator testing', 'Monthly on-load tests, fuel and battery checks, and recording.', 'power', 'Generator test'],
     ]],
-    ['6. Practise like a shift', 'Put it together.', [
+    ['6. Research campus utilities', 'Fictional research environments: these models are for learning dependencies, not process qualification.', [
+      ['Pressure cascade and HEPA filters','Compare measured pressure, supply and extract airflow, door position and filter differential. The tracer is relative, not a particle count.','cleanroom','Controlled suite'],
+      ['Instrument air','Duty/standby compressor staging, receiver capacity, pressure dewpoint and distribution leakage.','aircomp','Instrument air'],
+      ['Reverse osmosis','Feed, recovery, reject, storage and quality diversion.','ro','RO water'],
+      ['UPS and cold storage','Power dependency, battery state, compressor cycling and air versus sample temperature.','coldstore','Cold storage'],
+      ['Alarm audit and energy','Acknowledge without clearing, study event history and compare partial model electrical consumption.','alarms','Alarm console'],
+    ]],
+    ['7. Practise like a shift', 'Put it together.', [
       ['Mystery faults on every unit', 'Use the Practice tab: a hidden fault, found from alarms, points and trends, fixed with the resolve steps. Aim to beat your time.', 'ahu', 'Start with the AHU'],
       ['Connected site scenarios', 'Heatwave, freeze, power cut, fire, water failure. Follow the chain from the first alarm to the root cause.', 'site', 'Connected site'],
-      ['A mystery fault anywhere on site', 'The hardest test: the fault can be in any of the 18 units.', 'site', 'Site practice'],
+      ['A mystery fault anywhere on site', 'The hardest test: the fault can be in any of the connected units.', 'site', 'Site practice'],
     ]],
   ];
 })();
+
