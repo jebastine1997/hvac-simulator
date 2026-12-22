@@ -1,25 +1,33 @@
 /* Router, simulation loop and the All units page. */
 (function () {
   const U = SIM.UNITS, $ = (s) => document.querySelector(s);
-  const GROUPS = [['Ventilation and air', ['ahu', 'strobic', 'crac', 'extract']], ['Offices and field devices', ['office', 'office/vav0', 'office/vav1', 'office/fcu2', 'office/fcu3', 'office/cav4', 'office/sensors']], ['Energy centre and water plant', ['gshp', 'chiller', 'boiler', 'steam', 'process']], ['Water services and drainage', ['cat5', 'rain', 'foul']], ['Research utilities', ['cleanroom','aircomp','ro','ups','coldstore']], ['Power and life safety', ['power', 'smoke']]];
-  const KEY='hvac-training-v2';let saved=null;
+  const GROUPS = [['Ventilation and air', ['dx','mvhr','ahu', 'strobic', 'crac', 'extract']], ['Offices and field devices', ['office', 'office/vav0', 'office/vav1', 'office/fcu2', 'office/fcu3', 'office/cav4', 'office/sensors']], ['Energy centre and water plant', ['gshp', 'chiller', 'boiler', 'steam', 'process']], ['Water services and drainage', ['cat5', 'rain', 'foul']], ['Research utilities', ['cleanroom','aircomp','ro','ups','coldstore']], ['Power and life safety', ['power', 'smoke']]];
+  const KEY='hvac-training-campus3';let saved=null;
   try {saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved?.version!==2)saved=null;}catch{}
   const solo=saved?.solo||{};let site=saved?.site||null,speed=5,cur=null,lastS=0,lastAlarm=-1;
+  let exercise=saved?.exercise||null,baseline=null;
+  if(exercise)SIM.SHIFT.bind(exercise);
   if(site&&!SIM.SITE.IDS.every(id=>site.units?.[id]))site=null;
-  const checkpoint=()=>{const root=$('#save-status');try{const pending=[...Object.values(solo),...Object.values(site?.units||{}),site].some(i=>i?.jobs?.length);if(pending){root.textContent='Maintenance pending · save paused';return;}localStorage.setItem(KEY,JSON.stringify({version:2,solo,site}));root.textContent='Saved locally';}catch(e){root.textContent='Local storage unavailable';}};
+  const checkpoint=()=>{const root=$('#save-status');try{const pending=[...Object.values(exercise?.units||{}),exercise,...Object.values(solo),...Object.values(site?.units||{}),site].some(i=>i?.jobs?.length);if(pending){root.textContent='Maintenance pending · save paused';return;}localStorage.setItem(KEY,JSON.stringify({version:2,solo,site,exercise},(k,v)=>['hist','histT'].includes(k)&&Array.isArray(v)?v.slice(-120):v));root.textContent='Saved locally';}catch(e){root.textContent='Local storage unavailable';}};
   window.addEventListener('pagehide',checkpoint);
   setInterval(checkpoint,15000);
   $('#save').onclick=checkpoint;
-  $('#reset-session').onclick=()=>{if(!confirm('Reset this browser’s simulation session and alarm records? Learning progress is kept.'))return;try{localStorage.removeItem(KEY);}catch{} Object.keys(solo).forEach(k=>delete solo[k]);site=null;SIM.myst=null;SIM.lastMyst='';route();checkpoint();};
+  $('#reset-session').onclick=()=>{if(!confirm('Reset this browser’s simulation session and alarm records? Learning progress is kept.'))return;try{localStorage.removeItem(KEY);}catch{} Object.keys(solo).forEach(k=>delete solo[k]);site=null;exercise=null;SIM.myst=null;SIM.lastMyst='';route();checkpoint();};
   const getSolo = (id) => solo[id] || (solo[id] = U[id].make());
-  const getSite=()=>{if(!site)site=SIM.SITE.make();SIM.linkAlarmOwner(site);return site;};
+  const getSite=()=>{if(exercise){SIM.linkAlarmOwner(exercise);return exercise;}if(!site)site=SIM.SITE.make();SIM.linkAlarmOwner(site);return site;};
 
+  function dispatch(route){
+    if(!route){exercise=null;checkpoint();return}
+    if(!baseline)baseline=JSON.stringify(SIM.SITE.make());
+    const next=JSON.parse(baseline);
+    SIM.SHIFT.start(route.id,next,route.asset);exercise=next;checkpoint();
+  }
   function index() {
     const card = (id) => { const d = id.includes('/') ? SIM.DEV[id.split('/')[1]] : U[id]; if (!d) return ''; let st = 'Open simulator →', bad = '';
       if (solo[id]) { const n = SIM.liveAlarms(d, solo[id]).length; if (n) { st = n + ' active alarm' + (n > 1 ? 's' : '') + ' · open →'; bad = ' bad'; } }
       return `<a class="card" href="#${id}"><b>${d.name}</b><span>${d.blurb}</span><em class="${bad}">${st}</em></a>`; };
     $('#root').innerHTML = `<section class="idx"><div class="idx-heading"><div><p class="eyebrow">RESEARCH CAMPUS / TRAINING</p><h2>Campus equipment library</h2></div><span class="training-tag">Offline engineering sandbox</span></div><p>Each unit runs on its own with simplified engineering physics: fan and pump curves, heat transfer, psychrometrics, control loops, start sequences, safety devices and what happens when they fail. Supplies that would come from other plant, like chilled water or steam, are set by you on each unit's Supplies tab.</p>
-<div class="hero"><div><b style="font-size:19px">Operator shift</b><p>Investigate 12 equipment faults, verify the response and write a handover.</p></div><a href="#shift">Start a shift →</a></div>
+<div class="hero"><div><b style="font-size:19px">Operator shift</b><p>Investigate recurring faults on the connected campus, verify the response and write a handover.</p></div><a href="#shift">Start a shift →</a></div>
 <div class="hero"><div><b style="font-size:19px">Connected site</b><p>Explore a fictional pharmaceutical research campus: energy centre, chilled water, heating, steam, the lab building, power and fire alarm. One change ripples through the rest.</p></div><a href="#site">Open the connected site →</a></div>
 <div class="hero" style="background:#0f6b4f"><div><b style="font-size:19px">Learning path</b><p>What a BMS support engineer on a lab campus needs to learn, in order, with a place to practise each item here.</p></div><a href="#learn" style="color:#0f6b4f">Open the learning path →</a></div>
 <div class="hero"><div><b style="font-size:19px">BMS Support Lab</b><p>Work through realistic support tickets, controller data, communications, scaling and handover exercises.</p></div><a href="#support">Open Support Lab →</a></div>
@@ -51,7 +59,11 @@ ${SIM.LEARN.map((sec, si) => `<h3>${sec[0]}</h3><p class="hint">${sec[1]}</p><di
     const devClick = (baseHash) => (id) => { if (SIM.DEV[id]) location.hash = baseHash + '/' + id; };
     window.scrollTo(0, 0);
     $('#nav-shift').classList.toggle('on',h==='shift');
-    if(h==='shift'){cur=null;SIM.shiftPage($('#root'));return;}
+    const banner=$('#ticketbar'),ticket=exercise?.ticket;
+    banner.hidden=!ticket||h==='shift';
+    if(ticket){banner.innerHTML='<a href="#shift">← Return to ticket</a> · '+SIM.SHIFT.lessons[ticket.id].title+' · '+SIM.SITE.SHORT[ticket.asset]+' · <a href="#site">Connected site</a> · <a href="#s-'+ticket.asset+'">Inspect asset</a> · <a href="#alarms">Alarms</a>';if(h==='s-'+ticket.asset||h.startsWith('s-'+ticket.asset+'/'))ticket.visited=true;}
+    $('#rep').disabled=!!ticket&&!ticket.closed&&(h==='site'||h.startsWith('s-')||['points','alarms','energy'].includes(h));
+    if(h==='shift'){cur=null;SIM.shiftPage($('#root'),exercise,dispatch,route,checkpoint);return;}
     if (h === 'support') { cur = null; SIM.supportPage($('#root')); lastS = 0; return; }
     if (h === 'learn') { cur = null; learnPage(); lastS = 0; return; }
     if(['alarms','points','energy'].includes(h)){const W=getSite(),def=SIM.SITE.def;cur={I:W,def,view:SIM.desk($('#root'),W,h),step:dt=>SIM.SITE.step(W,dt),repair:()=>SIM.SITE.repair(W),sample:()=>SIM.SITE.sample(W),campus:W};lastS=W.t;lastAlarm=-1;return;}
@@ -87,7 +99,7 @@ ${SIM.LEARN.map((sec, si) => `<h3>${sec[0]}</h3><p class="hint">${sec[1]}</p><di
   setInterval(() => {
     if (!cur) return;
     for (let i=0;i<speed;i++){cur.step(.1);const sec=Math.floor(cur.I.t+1e-7);
-      if(sec!==lastAlarm){lastAlarm=sec;if(cur.campus){SIM.SITE.IDS.forEach(id=>SIM.liveAlarms(SIM.SITE.defOf(id),cur.campus.units[id]));SIM.liveAlarms(SIM.SITE.def,cur.campus);}else SIM.liveAlarms(cur.def,cur.I);}
+      if(sec!==lastAlarm){lastAlarm=sec;if(cur.campus){SIM.SHIFT.track(cur.campus);SIM.SITE.IDS.forEach(id=>SIM.liveAlarms(SIM.SITE.defOf(id),cur.campus.units[id]));SIM.liveAlarms(SIM.SITE.def,cur.campus);}else SIM.liveAlarms(cur.def,cur.I);}
       if(cur.I.t-lastS>=5-1e-7){lastS=cur.I.t;cur.sample();}
     }
     SIM.checkMyst();

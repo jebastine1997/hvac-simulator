@@ -28,6 +28,8 @@
  specs.ro=[pct('level','LT-01','Storage tank level',r('level'),true),ai('quality','CT-01','Permeate conductivity','µS/cm',0,200,r('conductivity')),flow('feed','FT-01','Feed flow',r('feed'),100,'L/min'),flow('product','FT-02','Permeate flow',r('product'),100,'L/min'),flow('delivery','FT-03','Distribution flow',r('delivered'),100,'L/min')];
  specs.ups=[pct('charge','BAT-01','Battery state of charge',r('charge')),ai('output','EM-01','UPS output load','kW',0,200,r('output')),di('utility','DI-01','Utility supply healthy',r('utility')),di('output-on','DI-02','UPS output available',r('power'))];
  specs.coldstore=[t('air','TT-01','Freezer air',r('temperature'),true,-100,30),t('sample','TT-02','Sample thermal proxy',r('sample'),false,-100,30),di('door','DI-01','Door contact',p('door')),di('run','DI-02','Refrigeration run proof',r('running')),di('power','DI-03','Power available',r('power'))];
+ specs.dx=[t('room','TT-01','Room sensor',r('primary'),true),pct('speed','ST-01','Compressor capacity',r('capacity')),di('float','LS-01','Drain float high',p('drain')),di('trip','DI-01','Outdoor unit trip',p('trip'))];
+ specs.mvhr=[t('oa','TT-01','Outside air',r('oa')),t('sat','TT-02','Supply air',r('sat')),flow('flow','FT-01','Supply airflow',r('primary'),1.5),dp('filter','DPT-01','Filter drop',r('dp'),false,0,1500),di('bypass','DI-01','Bypass open',r('bypass'))];
  SIM.INSTRUMENTS=specs;
  const state=(I,k)=>((I.ioSensors??={})[k]??={mode:'healthy',bias:0});
  function measure(I,s,actual){

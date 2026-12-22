@@ -10,6 +10,8 @@
   const SHORT = { ahu: 'AHU-1 (Lab A)', ahu2: 'AHU-2 (Lab B)', strobic: 'Strobic-1 (Lab A)', strobic2: 'Strobic-2 (Lab B)', crac: 'Server room', extract: 'Chemical store', chiller: 'Chillers', boiler: 'Boilers', process: 'Process loop', steam: 'Steam boiler', smoke: 'Smoke control', gshp: 'Heat pumps', power: 'Power', office: 'Offices L1', office2: 'Offices L2', foul: 'Foul pumps', cat5: 'Cat 5 water', rain: 'Rainwater', cleanroom:'Controlled suite', aircomp:'Instrument air', ro:'RO water', ups:'Critical UPS', coldstore:'Cold storage' };
   /* which units are on the generator (essential supplies) */
   const ESS = { strobic: 1, strobic2: 1, ahu: 1, ahu2: 1, crac: 1, process: 1, extract: 1, smoke: 1, boiler: 1, chiller: 0, steam: 0, gshp: 0, office: 0, office2: 0, foul: 1, cat5: 1, rain: 0, power: 1, cleanroom:1, aircomp:0, ro:0, ups:1, coldstore:1 };
+  const annex=['mvhr','mvhr2','mvhr3','mvhr4','coldstore2','dx','dx2','dx3','dx4','coldstore3'];
+  annex.forEach((id,j)=>{const type=id.replace(/\d+$/,'');TYPE[id]=type;IDS.push(id);ESS[id]=+(type==='coldstore');SHORT[id]=type==='coldstore'?'Freezer '+id.slice(-1)+' · stores':(type==='dx'?'DX · ICT ':'MVHR · office ')+['C101','C201','D101','D201'][j%5]});
   const WX = { mild: ['Mild spring day', 12, 70, 1], summer: ['Warm summer day', 24, 55, 0], heat: ['Heatwave', 34, 40, 0], winter: ['Cold winter day', 2, 85, 2], freeze: ['Hard freeze', -8, 90, 0], storm: ['Storm', 14, 95, 20] };
 
   function make() {
@@ -64,8 +66,9 @@
     U.cleanroom.step(u.cleanroom,dt,{power:pw('cleanroom'),fire:ceStop,outside:W.Tout,chw:ch.Tsup??6,lthw:bo.Tsup??60,cw:cR,hw:hR});
     U.aircomp.step(u.aircomp,dt,{power:pw('aircomp'),occ:W.occ});
     U.ro.step(u.ro,dt,{power:pw('ro'),water:!!W.water,occ:W.occ});
-    U.ups.step(u.ups,dt,{power:pw('ups'),extraLoad:r('coldstore').kw||0});
+    U.ups.step(u.ups,dt,{power:pw('ups'),extraLoad:['coldstore','coldstore2','coldstore3'].reduce((sum,k)=>sum+(r(k).kw||0),0)});
     U.coldstore.step(u.coldstore,dt,{power:r('ups').power,ambient:22+Math.max(0,W.Tout-22)*.4});
+    for(const id of annex){const freeze=TYPE[id]==='coldstore';D(id).step(u[id],dt,{power:freeze?r('ups').power:pw(id),outside:W.Tout,ambient:22+Math.max(0,W.Tout-22)*.4,occ:W.occ,fire:ceStop});}
     /* energy centre: loads report their valve opening (kv) and the heat they move (Q) */
     const ra2 = r('ahu'), rb2 = r('ahu2'), rc = r('crac'), rp = r('process'), q1 = r('office'), q2 = r('office2');
     U.gshp.step(u.gshp, dt, { power: pw('gshp'), Tout: W.Tout, heat: bo.Qtot || 0, cool: ch.Qtot || 0, lthwRet: bo.Tret ?? 50, chwRet: ch.Tret ?? 12 });
@@ -74,7 +77,7 @@
     u.boiler.sup.dem.cal = W.occ ? 50 : 20;
     U.boiler.step(u.boiler, dt, { Tout: W.Tout, power: pw('boiler'), loads: { ahu: { kv: (ra2.kvH || 0) + (rb2.kvH || 0)+(r('cleanroom').kvH||0), Q: (ra2.QH || 0) + (rb2.QH || 0)+(r('cleanroom').QH||0) }, rad: { kv: (q1.kvH || 0) + (q2.kvH || 0), Q: (q1.QH || 0) + (q2.QH || 0) } }, leak: (ra2.leak || 0) + (rb2.leak || 0), assist: gs.Qh || 0 });
     U.steam.step(u.steam, dt, { power: pw('steam'), hum: (ra2.mS || 0) + (rb2.mS || 0) });
-    W.kw=SIM.campusPower(W); W.energy=SIM.integrateKwh(W.energy||0,W.kw,dt); W.heatFuel=SIM.integrateKwh(W.heatFuel||0,r('boiler').gas||0,dt);
+    W.kw=SIM.campusPower(W)+annex.reduce((sum,k)=>sum+(TYPE[k]==="coldstore"?0:r(k).kw),0); W.energy=SIM.integrateKwh(W.energy||0,W.kw,dt); W.heatFuel=SIM.integrateKwh(W.heatFuel||0,r('boiler').gas||0,dt);
     IDS.forEach((id) => SIM.tickJobs(u[id])); SIM.tickJobs(W);
     IDS.forEach((id) => { const L = u[id].log; if (!L.length) return; const top = W.seen[id]; const n = top ? L.indexOf(top) : L.length; const k = n < 0 ? Math.min(L.length, 3) : n; for (let i = k - 1; i >= 0; i--) logMsg(W, '<b>' + SHORT[id] + ':</b> ' + L[i].msg); W.seen[id] = L[0]; });
   }
@@ -118,7 +121,7 @@
   const STP = 'M340 476 H480 V248 H740 V218 M740 248 H1210 V218';
   const WTP = 'M520 700 H1350 M1110 700 V622 M1350 700 V622';
   const DRP = 'M680 622 V760 M915 622 V760 M1150 622 V760 M1385 622 V760 M1400 760 H340 V700';
-  const svg = () => `<svg viewBox="0 0 1500 1010" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Connected campus: energy centre, power and foul pumping, and a lab building with two lab wings (AHU and Strobic each), smoke control, chemical store, server room, process loop, two office floors, Cat 5 lab water and rainwater harvesting, joined by chilled water, heating water, steam, mains water and drains">
+  const svg = () => `<svg viewBox="0 0 1500 1280" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Connected campus: energy centre, power and foul pumping, and a lab building with two lab wings (AHU and Strobic each), smoke control, chemical store, server room, process loop, two office floors, Cat 5 lab water and rainwater harvesting, joined by chilled water, heating water, steam, mains water and drains">
  <style>.sv .bn{font-size:20px;font-weight:700}.sv .bs{font-size:16px;font-weight:500}.sv .bt{font-size:22px}</style>
  <text id="wx" x="20" y="30" class="bt" data-tip="wx"></text><text id="pwt" x="20" y="56" class="bs" data-tip="pwr"></text><text id="fat" x="1480" y="30" text-anchor="end" class="bt" data-tip="fa"></text><text id="wtt" x="1480" y="56" text-anchor="end" class="bs" data-tip="wat"></text>
  <rect x="20" y="76" width="340" height="464" rx="10" fill="none" stroke="var(--mut)" stroke-dasharray="6 5"/><text x="30" y="94" class="m bs">ENERGY CENTRE</text>
@@ -139,6 +142,8 @@
  ${blk('office', 540, 520, 222, 102, 'Offices L1')}${blk('office2', 777, 520, 222, 102, 'Offices L2')}${blk('cat5', 1013, 520, 222, 102, 'Cat 5 lab water')}${blk('rain', 1248, 520, 222, 102, 'Rainwater')}
  <rect x="20" y="835" width="1460" height="160" rx="10" fill="none" stroke="var(--mut)" stroke-dasharray="6 5"/><text x="35" y="857" class="m bs">RESEARCH UTILITIES · SHARED CAMPUS SUPPLIES</text>
  ${['cleanroom','aircomp','ro','ups','coldstore'].map((id,i)=>blk(id,35+i*289,870,275,105,SHORT[id])).join('')}
+ <text x="35" y="1022" class="bs">BUILDINGS C &amp; D · OFFICES, IT ROOMS AND COLD STORES</text>
+ ${annex.map((id,i)=>blk(id,35+(i%5)*289,1040+Math.floor(i/5)*116,275,105,SHORT[id])).join('')}
  <g class="hl" pointer-events="none"></g>
 </svg>`;
 
@@ -235,6 +240,7 @@
     return P;
   }
   const ZID = { chiller: 'r36,96,308,108', gshp: 'r36,204,308,108', boiler: 'r36,312,308,108', steam: 'r36,420,308,108', power: 'r36,556,308,88', foul: 'r36,646,308,88', ahu: 'r536,96,230,126', strobic: 'r773,96,230,126', ahu2: 'r1009,96,230,126', strobic2: 'r1244,96,230,126', labA: 'r536,258,463,116', labB: 'r1009,258,463,116', smoke: 'r536,392,230,110', extract: 'r773,392,230,110', crac: 'r1009,392,230,110', process: 'r1244,392,230,110', office: 'r536,516,230,110', office2: 'r773,516,230,110', cat5: 'r1009,516,230,110', rain: 'r1244,516,230,110', pwr: 'r36,556,308,88', chw: 'r380,140,40,40', lthw: 'r420,352,40,40', stm: 'r460,460,40,40' };
+  annex.forEach((id,i)=>ZID[id]='r'+(33+i%5*289)+','+(1038+Math.floor(i/5)*116)+',279,109');
   ['cleanroom','aircomp','ro','ups','coldstore'].forEach((id,i)=>ZID[id]='r'+(33+i*289)+',868,279,109');
   function alarms(W) {
     const L = [], u = W.units;
@@ -264,7 +270,7 @@
   function controls(W) {
     const P = () => W.units.power;
     return [
-      { label: 'Scenarios', items: [{ t: 'hint', text: 'Each scenario starts from a healthy site, then sets it up. Use 20× or 60× to see the chain reaction.' }, ...SCN.map((s) => ({ t: 'btn', label: s[1], on: () => { s[3](W); logMsg(W, 'Scenario: ' + s[1] + '. ' + s[2]); } }))] },
+      { label: 'Scenarios', items: [{ t: 'hint', text: 'Each scenario starts from a healthy site, then sets it up. Use 20× or 60× to see the chain reaction.' }, ...SCN.map((s) => ({ t: 'btn', label: s[1], on: () => { if(W.ticket&&!W.ticket.closed){alert('Finish or end your active operator ticket before changing campus scenarios.');return;} s[3](W); logMsg(W, 'Scenario: ' + s[1] + '. ' + s[2]); } }))] },
       { label: 'Weather', items: [{ t: 'seg', label: 'Weather', opts: Object.entries(WX).map(([k, v]) => [k, v[0].replace(' day', '')]), get: () => W.wx, set: (k) => setWx(W, k) }, { t: 'range', label: 'Outside temperature', min: -10, max: 38, get: () => W.Tset, set: (v) => { W.Tset = v; W.wx = ''; }, fmt: (v) => v + ' °C' }, { t: 'range', label: 'Outside humidity', min: 20, max: 100, get: () => W.RHset, set: (v) => (W.RHset = v), fmt: (v) => v + ' %' }, { t: 'range', label: 'Rain', min: 0, max: 30, get: () => W.rain, set: (v) => (W.rain = v), fmt: (v) => v + ' mm/h' }, { t: 'range', label: 'Wind', min: 0, max: 15, get: () => W.wind, set: (v) => (W.wind = v), fmt: (v) => v + ' m/s' }, { t: 'seg', label: 'Occupancy', opts: [[1, 'Working hours'], [0, 'Night / holiday']], get: () => W.occ, set: (v) => (W.occ = +v) }] },
       { label: 'Services', items: [{ t: 'ro', label: 'Mains power', get: () => (P().dno ? 'On' : 'FAILED') }, { t: 'ro', label: 'Generator', get: () => P().gst + (P().battF ? ' (battery faulty)' : '') }, { t: 'btn', bad: 1, label: 'Mains power cut', act: () => !P().dno, on: () => (P().dno = 0) }, { t: 'btn', label: 'Restore mains power', on: () => (P().dno = 1) }, { t: 'btn', bad: 1, label: 'Generator battery faulty', act: () => P().battF, on: () => (P().battF ^= 1) }, { t: 'h', text: 'Water' }, { t: 'btn', bad: 1, label: 'Mains water supply off', act: () => !W.water, on: () => (W.water = 0) }, { t: 'btn', label: 'Restore mains water', on: () => (W.water = 1) }] },
       { label:'Schedule',items:[{t:'hint',text:'Fictional time programme, simulated clock. Does not override safety interlocks.'},{t:'seg',label:'Occupancy schedule',opts:[[false,'Manual'],[true,'Scheduled']],get:()=>W.schedule,set:v=>W.schedule=v},{t:'range',label:'Start hour',min:0,max:23,get:()=>W.startHour,set:v=>W.startHour=v,fmt:v=>v+':00'},{t:'range',label:'End hour',min:0,max:23,get:()=>W.endHour,set:v=>W.endHour=v,fmt:v=>v+':00'},{t:'ro',label:'Campus hour',get:()=>((W.startClock+W.t/3600)%24).toFixed(2)},{t:'ro',label:'Modelled electrical demand',get:()=>f1(W.kw||0)+' kW'},{t:'ro',label:'Session energy',get:()=>f1(W.energy||0)+' kWh'}]},

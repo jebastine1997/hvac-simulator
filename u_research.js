@@ -15,6 +15,28 @@
  // Stored-energy integration: kW * seconds / 3600 = kWh.
  SIM.integrateKwh=(kwh,kw,dt)=>kwh+kw*dt/3600;
  const tags={
+ dx:{name:'DX split air conditioner',short:'DX split',blurb:'Direct expansion cooling for a communications room with inverter capacity control and condensate protection.',stages:['Room sensor','Indoor fan','Compressor','Cooling delivered'],desc:'The indoor fan moves room air over the evaporator. Cooling demand increases with sensed temperature. Condensate high level inhibits cooling. The room stores heat from equipment and exchanges heat with outdoors.',
+ init:()=>({...common(),T:23,sp:22,load:3,outside:22,speed:0,drain:false,trip:false,sensor:false}),
+ fields:[['sp','Cooling target',18,27,.5,'°C'],['load','Equipment heat',1,6,.5,'kW'],['hand','Hand capacity',0,100,5,'%']],supplies:[['outside','Outdoor temperature',0,40,1,'°C']],
+ faults:{drain:'Condensate float high',trip:'Outdoor unit trip',sensor:'Temperature offset'},
+ tick(i,dt,e){const power=e.power!==false,fan=power&&i.mode!=='off'&&!e.fire,ambient=e.outside??i.outside,measured=SIM.sensorRead(i,'dx','room',i.T-(i.sensor?4:0)),demand=i.mode==='hand'?i.hand/100:clamp((measured-i.sp)*.6,0,1);
+ const enabled=fan&&!i.drain&&!i.trip;i.speed=enabled?lag(i.speed,demand,dt,12):0;
+ const cooling=6*i.speed*clamp(1-.012*(ambient-25),.65,1.1),kw=(fan?.14:0)+cooling/3.2;
+ i.T+=dt*((power?i.load:0)+.06*(ambient-i.T)+(fan?.14:0)-cooling)/570;
+ return {power,kw,primary:i.T,measured,fan:+fan,capacity:i.speed*100,cooling,demand:demand*100,level:+i.drain}},
+ metrics:[['primary','Room','°C',0,50],['measured','Controller input','°C',0,50],['capacity','Compressor','%',0,100],['cooling','Cooling','kW',0,8],['demand','Requested','%',0,100],['level','Drain high','',0,1]],
+ alarms:i=>[['high',i.T>i.sp+4,60,'H','Room cooling deviation','sensor'],['float',i.drain,5,'H','Drain high level','drain'],['trip',i.trip,2,'H','Outdoor unit unavailable','trip']]},
+ mvhr:{name:'Heat recovery ventilation',short:'MVHR',blurb:'Balanced outside air and extract with a plate heat exchanger, summer bypass and filter monitoring.',stages:['Outside air','Plate exchanger','Supply air','Occupied zone'],desc:'The plate transfers sensible heat between separate air streams. Bypass reduces heat recovery. A loaded filter reduces flow and raises resistance. Zone temperature here is maintained by a separate ideal terminal.',
+ init:()=>({...common(),flow:.6,T:22,outside:10,bypass:false,filter:false,fanFail:false,q:.6}),
+ fields:[['flow','Normal air volume',.2,1,.05,'m³/s'],['T','Zone temperature',18,26,.5,'°C'],['hand','Hand speed',0,100,5,'%']],supplies:[['outside','Outdoor temperature',-5,38,1,'°C']],
+ faults:{bypass:'Bypass jammed open',filter:'Supply filter loaded',fanFail:'Fan drive tripped'},
+ tick(i,dt,e){const power=e.power!==false,run=power&&!e.fire&&i.mode!=='off'&&!i.fanFail,oa=e.outside??i.outside,request=i.mode==='hand'?i.hand/100:i.flow*(e.occ===0?.4:1);
+ i.q=lag(i.q,run?request*(i.filter?.55:1):0,dt,4);
+ const bypass=i.bypass||(oa>17&&oa<i.T),eff=bypass?0:.73,dp=(i.filter?1250:115)*(i.q/.6)**2,sat=oa+eff*(i.T-oa),kw=i.q*(dp+420*(i.q/.6)**2)/620;
+ return {power,kw,primary:i.q,request,oa,sat,dp,bypass:+bypass,heat:1.207*i.q*(sat-oa)}},
+ metrics:[['primary','Supply flow','m³/s',0,1.1],['request','Target flow','m³/s',0,1.1],['dp','Filter differential','Pa',0,1100],['sat','Supply temperature','°C',-10,45],['oa','Outside air','°C',-10,45],['heat','Heat transfer','kW',-20,30],['bypass','Bypass open','',0,1]],
+ alarms:i=>[['flow',i.mode!=='off'&&i.r.primary<i.r.request*.75,25,'H','Ventilation below target','filter'],['drive',i.fanFail,2,'H','Fan drive unavailable','fanFail'],['recovery',i.r.oa<15&&i.r.primary>.1&&i.r.sat-i.r.oa<1,45,'H','Low heat recovery','bypass']]},
+
  cleanroom:{name:'Controlled environment AHU',short:'Controlled suite',blurb:'HEPA supply, pressure cascade, thermal loads, doors and sensor feedback. Fictional positive-pressure research suite, not a cleanroom classification.',stages:['Supply fan','HEPA filter','Controlled suite','Extract fan'],desc:'Supply minus extract must leave through the room envelope. Pressure depends on leakage area and flow; particles are a relative tracer, not a certified particle count.',init:()=>({...common(),sp:22,dpSP:15,flowSP:1.2,occupancy:1,outside:14,chw:6,lthw:60,door:false,filter:false,fanFail:false,extractFail:false,dpBias:false,coilFail:false,T:22,dp:15,particles:1,supply:1.2,extract:1.135,pi:PI(.55),valve:.1}),
  fields:[['sp','Room temperature target',18,26,.5,'°C'],['dpSP','Pressure target',5,25,1,'Pa'],['flowSP','Supply airflow target',.5,1.8,.05,'m³/s'],['hand','Hand fan command',0,100,5,'%'],['occupancy','Internal load multiplier',0,2,.1,'×']],
  supplies:[['outside','Outside air',-10,35,1,'°C'],['chw','CHW temperature',4,24,1,'°C'],['lthw','LTHW temperature',20,80,1,'°C']],
@@ -96,6 +118,8 @@
    const controls=(I,m)=>[{label:'Controls',items:[mode(I),...c.fields.map(x=>field(I,...x)),...(c.extra?c.extra(I):[]),{t:'ro',label:'Power consumption',get:()=>num(I.r.kw,'kW')}]},{label:'Supplies',items:m==='site'?[{t:'hint',text:'Shared power, water or thermal supply is controlled on the connected campus.'}]:[seg(I,'localPower','Local electrical supply',[[true,'Available'],[false,'Lost']]),...(c.supplies||[]).map(x=>field(I,...x))]},{label:'Faults',items:Object.entries(c.faults).map(([k,n])=>sw(I,k,n)).concat({t:'btn',label:'Clear training faults',on:()=>repair(I)})}];
    const svg=()=>'<svg viewBox="0 0 840 410" role="img" aria-label="'+c.name+' process schematic"><text x="30" y="36" style="font-size:23px">'+c.name+'</text><text x="30" y="62" class="m">Live training process · connected supply and demand</text>'+c.stages.map((n,i)=>{const x=28+i*202;return '<rect x="'+x+'" y="110" width="178" height="125" rx="10" fill="var(--bg)" stroke="var(--ln)" stroke-width="2"/><circle id="lamp'+i+'" cx="'+(x+24)+'" cy="132" r="7" fill="var(--grn)"/><text x="'+(x+14)+'" y="169" style="font-size:14px">'+n+'</text><text id="val'+i+'" x="'+(x+14)+'" y="203" style="font-size:18px"></text>'+(i<3?'<path id="pipe'+i+'" d="M'+(x+178)+' 181 H'+(x+202)+'" stroke="var(--cob)" stroke-width="5" class="flow"/>':'')}).join('')+'<rect x="28" y="270" width="784" height="95" rx="10" fill="var(--zone)" stroke="var(--ln)"/><text x="48" y="301" class="m">Energy consumption · this session</text><text id="kwh" x="48" y="337" style="font-size:23px"></text><text id="st" x="780" y="337" text-anchor="end"></text><g class="hl"/></svg>';
    const draw=(I,q)=>{const r=I.r,stage={
+ dx:[num(r.measured,'°C'),r.fan?'Running':'Off',num(r.capacity,'%'),num(r.cooling,'kW')],
+ mvhr:[num(r.oa,'°C'),num(r.heat,'kW'),num(r.sat,'°C'),num(r.primary,'m³/s')],
  cleanroom:[num(r.flow,'m³/s'),num(r.filterDP,'Pa'),num(r.pressure,'Pa'),num(r.extract,'m³/s')],
  aircomp:[I.on?.[0]?'Running':'Standby',I.on?.[1]?'Running':'Standby',num(r.pressure,'bar(g)'),num(r.demand,'L/min')],
  ro:[num(r.feed,'L/min'),num(r.conductivity,'µS/cm'),num(r.level,'%'),num(r.delivered,'L/min')],
