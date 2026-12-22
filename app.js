@@ -19,6 +19,7 @@
       if (solo[id]) { const n = SIM.liveAlarms(d, solo[id]).length; if (n) { st = n + ' active alarm' + (n > 1 ? 's' : '') + ' · open →'; bad = ' bad'; } }
       return `<a class="card" href="#${id}"><b>${d.name}</b><span>${d.blurb}</span><em class="${bad}">${st}</em></a>`; };
     $('#root').innerHTML = `<section class="idx"><div class="idx-heading"><div><p class="eyebrow">RESEARCH CAMPUS / TRAINING</p><h2>Campus equipment library</h2></div><span class="training-tag">Offline engineering sandbox</span></div><p>Each unit runs on its own with simplified engineering physics: fan and pump curves, heat transfer, psychrometrics, control loops, start sequences, safety devices and what happens when they fail. Supplies that would come from other plant, like chilled water or steam, are set by you on each unit's Supplies tab.</p>
+<div class="hero"><div><b style="font-size:19px">Operator shift</b><p>Investigate 12 equipment faults, verify the response and write a handover.</p></div><a href="#shift">Start a shift →</a></div>
 <div class="hero"><div><b style="font-size:19px">Connected site</b><p>Explore a fictional pharmaceutical research campus: energy centre, chilled water, heating, steam, the lab building, power and fire alarm. One change ripples through the rest.</p></div><a href="#site">Open the connected site →</a></div>
 <div class="hero" style="background:#0f6b4f"><div><b style="font-size:19px">Learning path</b><p>What a BMS support engineer on a lab campus needs to learn, in order, with a place to practise each item here.</p></div><a href="#learn" style="color:#0f6b4f">Open the learning path →</a></div>
 <div class="hero"><div><b style="font-size:19px">BMS Support Lab</b><p>Work through realistic support tickets, controller data, communications, scaling and handover exercises.</p></div><a href="#support">Open Support Lab →</a></div>
@@ -41,7 +42,7 @@ ${SIM.LEARN.map((sec, si) => `<h3>${sec[0]}</h3><p class="hint">${sec[1]}</p><di
   function route() {
     SIM.hideTip && SIM.hideTip();
     const h = location.hash.slice(1) || 'units';
-    $('#navU').classList.toggle('on', !(h === 'site' || h.startsWith('s-') || ['learn','alarms','points','energy','support'].includes(h)));
+    $('#navU').classList.toggle('on', !(h === 'site' || h.startsWith('s-') || ['learn','alarms','points','energy','support','shift'].includes(h)));
     ['alarms','points','energy'].forEach(k=>$('#nav-'+k).classList.toggle('on',h===k));
     $('#navS').classList.toggle('on', h === 'site' || h.startsWith('s-'));
     $('#navL').classList.toggle('on', h === 'learn');
@@ -49,6 +50,8 @@ ${SIM.LEARN.map((sec, si) => `<h3>${sec[0]}</h3><p class="hint">${sec[1]}</p><di
     const dm = h.match(/^(s-)?([a-z0-9]+)\/([a-z0-9]+)$/);
     const devClick = (baseHash) => (id) => { if (SIM.DEV[id]) location.hash = baseHash + '/' + id; };
     window.scrollTo(0, 0);
+    $('#nav-shift').classList.toggle('on',h==='shift');
+    if(h==='shift'){cur=null;SIM.shiftPage($('#root'));return;}
     if (h === 'support') { cur = null; SIM.supportPage($('#root')); lastS = 0; return; }
     if (h === 'learn') { cur = null; learnPage(); lastS = 0; return; }
     if(['alarms','points','energy'].includes(h)){const W=getSite(),def=SIM.SITE.def;cur={I:W,def,view:SIM.desk($('#root'),W,h),step:dt=>SIM.SITE.step(W,dt),repair:()=>SIM.SITE.repair(W),sample:()=>SIM.SITE.sample(W),campus:W};lastS=W.t;lastAlarm=-1;return;}

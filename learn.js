@@ -2,9 +2,9 @@
 (function () {
   SIM.LEARN = [
     ['1. Foundations', 'Learn these first. Every fault you will meet comes back to them.', [
-      ['HVAC basics: air, heat and moisture', 'Supply and extract air, fresh air vs recirculation, sensible and latent heat, relative humidity and dew point (psychrometrics), why labs are 100 % fresh air.', 'ahu', 'Lab AHU'],
+      ['HVAC basics: air, heat and moisture', 'Supply and extract air, fresh air vs recirculation, sensible and latent heat, relative humidity and dew point (psychrometrics), why this training AHU uses 100 % outside air and how real designs vary.', 'ahu', 'Lab AHU'],
       ['Water systems: CHW, LTHW, primary and secondary', 'Flow and return, ΔT, decouplers and low-loss headers, variable-speed pumps on index dP, 2-port vs 3-port valves, sealed systems and pressurisation.', 'chiller', 'Chiller plant'],
-      ['Heat sources: boilers, chillers, heat pumps, steam', 'Staging, lead/lag, anti-cycling, weather compensation, condensing pressure, COP, why heat pumps only reach about 55 °C, steam boiler safety (low-water cut-outs, safety valves).', 'gshp', 'Heat pumps'],
+      ['Heat sources: boilers, chillers, heat pumps, steam', 'Staging, lead/lag, anti-cycling, weather compensation, condensing pressure, COP, how required flow temperature affects heat pump efficiency, steam boiler safety (low-water cut-outs, safety valves).', 'gshp', 'Heat pumps'],
       ['Electrical controls', '24 V AC/DC, contactors and relays, Hand-Off-Auto switches, motor overloads, VSDs and their fault codes, isolators, interlocks. Volt-free contacts and status vs command.', 'strobic', 'Strobic fans'],
       ['Sensors and signals', 'NTC and PT1000 temperature sensors, pressure and differential pressure transducers, velocity probes, level sensors and float switches, 0–10 V and 4–20 mA. How each one fails.', 'office/sensors', 'Room sensors'],
       ['Control theory', 'Setpoint, process variable, output. P and PI loops, deadband, hunting, cascade control (VAV: temperature → airflow → damper), sequencing, fail-safe positions.', 'office/vav0', 'VAV box'],
@@ -23,7 +23,7 @@
     ['3. Working with the BMS', 'The skills you use every shift on the EBI.', [
       ['Points: AI, AO, DI, DO', 'Analogue inputs (sensors), analogue outputs (valves, dampers, speeds), digital inputs (status, alarms), digital outputs (start/stop). Read the BMS points tab on every unit.', 'office/fcu2', 'FCU points'],
       ['Alarm handling', 'Urgent vs high priority, acknowledging, finding the root cause (the first alarm is often a symptom), and never resetting a safety trip until the cause is fixed.', 'site', 'Connected site'],
-      ['Trends', 'Use trends to see what happened before an alarm: a flat line means a stuck sensor; hunting means a badly tuned loop.', 'office', 'Office trends'],
+      ['Trends', 'Use trends to see what happened before an alarm: check stable operation, data freshness and sensor response before diagnosing a flat line. Compare oscillation with load, valve feedback and loop settings.', 'office', 'Office trends'],
       ['Hand, Off and Auto discipline', 'Overrides hide faults and remove protection. Log every override and return it to Auto.', 'chiller', 'Chillers in Hand'],
       ['Schedules and occupancy', 'Time programmes, optimum start, out-of-hours requests, holiday shutdowns (and the water hygiene risk they create).', 'site', 'Holiday shutdown scenario'],
       ['Planned maintenance (PPM)', 'Safety devices fail silently. Testing finds them: frost stats, high limits, low-water cut-outs, generator start batteries.', 'steam', 'Steam boiler PPM'],
@@ -32,14 +32,14 @@
     ['4. Networks and platforms', 'How the BMS talks to its controllers.', [
       ['BACnet IP and MS/TP', 'Devices, objects (AI, AO, BI, BO, AV), properties, priority arrays, COV. Use a BACnet explorer to browse a device.', 'support', 'Support Lab BACnet exercise'],
       ['Modbus RTU and TCP', 'Registers, addresses, data types, RS-485 wiring and terminations. Common on meters, VSDs and packaged plant.', '', ''],
-      ['IP networking basics', 'IP addresses, subnets, VLANs, ping and trace. Most BMS faults that look like plant faults are comms faults.', '', ''],
+      ['IP networking basics', 'IP addresses, subnets, VLANs, ping and trace. Compare data age, device status and independent measurements to distinguish communications problems from plant faults.', '', ''],
       ['Tridium Niagara and JACE', 'Stations, drivers, points, histories, alarms and graphics. Niagara 4 certification is the most requested credential on BMS job specs.', '', 'Tridium University'],
       ['Honeywell EBI', 'Your site front end: alarm lists, point details, trends, schedules and graphics.', '', 'On site'],
     ]],
     ['5. Safety and compliance', 'The rules that keep people safe on a lab campus.', [
       ['Permits to work and lock-off (LOTO)', 'Never work on live plant. Isolate, lock, tag and prove dead. Confined spaces (wet wells, tanks) need a permit, gas monitor and rescue plan.', 'foul', 'Foul pumping station'],
       ['Legionella control (HSG274)', 'Cold water stored and distributed below 20 °C; hot water stored at 60 °C and distributed at 50 °C or more; regular flushing of little-used outlets; tank inspections.', 'cat5', 'Cat 5 tank temperature'],
-      ['Water regulations: fluid categories', 'Labs are fluid category 5: the mains must be protected by an air gap (Type AA or AB), as in a Cat 5 break tank.', 'cat5', 'Cat 5 air gap'],
+      ['Water regulations: fluid categories', 'In the simulated category 5 water system, the mains must be protected by an air gap (Type AA or AB), as in a Cat 5 break tank.', 'cat5', 'Cat 5 air gap'],
       ['Fire alarm cause and effect', 'What every input switches, and testing it. Never leave a fire fan out of Auto.', 'smoke', 'Smoke control'],
       ['F-gas and refrigerants', 'Leak checks and who may work on refrigerant circuits.', 'chiller', 'Refrigerant leak'],
       ['Generator testing', 'Monthly on-load tests, fuel and battery checks, and recording.', 'power', 'Generator test'],
@@ -63,6 +63,12 @@
       ['Modbus register interpretation','Read a fictional register map; compare address reference, signedness and scaling.','support','Modbus exercise'],
       ['Signal scaling and commissioning evidence','Compare transmitter range, raw signal and controller range. Confirm virtual fault recovery.','support','Signal scaling'],
       ['Shift handover and records','Document impact, evidence, responsible team, next actions and verification; export training records.','support','Practice records'],
+    ]],
+    ['9. Supervised practice and shift handover','Use one session per topic. In the workplace, follow local authorisations and the approved sequence of operation.',[
+      ['Read the system drawing','Trace the air path, energy source, command, feedback and independent safety chain. Predict the next event before advancing time.','ahu','AHU schematic'],
+      ['Review a shift','Study overnight events and outstanding work, compare a trend against a reference, then explain what could disprove your diagnosis.','shift','Operator shift'],
+      ['Document recovery','Verify automatic operation and record unresolved risks. Export the training handover and explain the decision to a mentor.','shift','Shift history'],
+      ['Practise on the connected campus','Compare related equipment before and after a simulated supply failure. Identify shared services and affected areas.','site','Connected campus'],
     ]],
   ];
 })();
