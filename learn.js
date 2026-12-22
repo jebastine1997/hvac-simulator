@@ -30,7 +30,7 @@
       ['Field checks: sensor vs reality', 'Always confirm with a calibrated handheld thermometer, a manometer or a flow hood before blaming the plant.', 'office/sensors', 'Sensors'],
     ]],
     ['4. Networks and platforms', 'How the BMS talks to its controllers.', [
-      ['BACnet IP and MS/TP', 'Devices, objects (AI, AO, BI, BO, AV), properties, priority arrays, COV. Use a BACnet explorer to browse a device.', '', 'Practise with a BACnet browser and simulator'],
+      ['BACnet IP and MS/TP', 'Devices, objects (AI, AO, BI, BO, AV), properties, priority arrays, COV. Use a BACnet explorer to browse a device.', 'support', 'Support Lab BACnet exercise'],
       ['Modbus RTU and TCP', 'Registers, addresses, data types, RS-485 wiring and terminations. Common on meters, VSDs and packaged plant.', '', ''],
       ['IP networking basics', 'IP addresses, subnets, VLANs, ping and trace. Most BMS faults that look like plant faults are comms faults.', '', ''],
       ['Tridium Niagara and JACE', 'Stations, drivers, points, histories, alarms and graphics. Niagara 4 certification is the most requested credential on BMS job specs.', '', 'Tridium University'],
@@ -55,6 +55,14 @@
       ['Mystery faults on every unit', 'Use the Practice tab: a hidden fault, found from alarms, points and trends, fixed with the resolve steps. Aim to beat your time.', 'ahu', 'Start with the AHU'],
       ['Connected site scenarios', 'Heatwave, freeze, power cut, fire, water failure. Follow the chain from the first alarm to the root cause.', 'site', 'Connected site'],
       ['A mystery fault anywhere on site', 'The hardest test: the fault can be in any of the connected units.', 'site', 'Site practice'],
+    ]],
+    ['8. Support engineer workbench', 'Apply UK support and commissioning skills to a fictional campus. Start with the incident desk, then complete each technical exercise.', [
+      ['Incident triage and evidence','Use point values, history, an independent reference and controller status before selecting a root cause.','support','Incident desk'],
+      ['Controller communications','Distinguish stale values, individual device failures, gateway faults and duplicate device IDs.','support','Comms diagnosis'],
+      ['BACnet command priorities','Write and relinquish a virtual operator command; verify the effective value returns to automatic.','support','BACnet exercise'],
+      ['Modbus register interpretation','Read a fictional register map; compare address reference, signedness and scaling.','support','Modbus exercise'],
+      ['Signal scaling and commissioning evidence','Compare transmitter range, raw signal and controller range. Confirm virtual fault recovery.','support','Signal scaling'],
+      ['Shift handover and records','Document impact, evidence, responsible team, next actions and verification; export training records.','support','Practice records'],
     ]],
   ];
 })();
