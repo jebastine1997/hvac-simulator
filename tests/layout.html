@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Drawing layout regression checks</title>
+<h1>Drawing layout checks</h1>
+<pre>Running…</pre>
+<iframe title="Simulator viewport" style="border:0"></iframe>
+<script>
+const frame=document.querySelector('iframe'), result=document.querySelector('pre');
+const sizes=[[320,640],[390,844],[640,480],[768,1024],[820,1180],[1024,768],[1180,820],[1366,768],[1440,900],[1450,900],[1920,1080],[2560,1440]];
+async function test(){
+ const issues=[];
+ for(const route of ['site','ahu','s-mvhr','shift','units','alarms','points','energy','support','learn']){
+  await new Promise(resolve=>{frame.onload=resolve;frame.src='../index.html?layout='+route+'#'+route});
+  const d=frame.contentDocument, q=s=>d.querySelector(s);
+  for(const [w,h] of sizes){
+   frame.width=w; frame.height=h;
+   await new Promise(requestAnimationFrame);
+   const check=(ok,what)=>{if(!ok)issues.push([route,w,what].join(' '))};
+   check(q('#root').children.length,'empty');
+   check(d.body.scrollWidth<=w+1,'page overflow');
+   if(!['site','ahu','s-mvhr'].includes(route))continue;
+   const svg=q('.sv'), area=q('.drawing-window');
+   if(!svg||!area){check(false,'missing drawing');continue}
+   const scale=()=>svg.getScreenCTM().a;
+   check(Math.abs(scale()-1)<.001,'auto shrink');
+   check(area.clientWidth>200&&area.clientHeight>160,'collapsed');
+   const [out,zoom,reset,fit]=d.querySelectorAll('.drawing-tools button');
+   zoom.click();check(Math.abs(scale()-1.25)<.001,'zoom in');
+   out.click();check(Math.abs(scale()-1)<.001,'zoom out');
+   fit.click();check(area.scrollWidth<=area.clientWidth+1,'fit width');
+   reset.click();check(Math.abs(scale()-1)<.001,'reset');
+  }
+  result.textContent='Checked through '+route+' '+issues.join(', ');
+ }
+ result.textContent=issues.length?'FAIL '+issues.join(', '):'PASS 10 screens × 12 viewport sizes including 36 drawing checks';
+ frame.remove();
+}
+test().catch(e=>result.textContent='ERROR '+e);
+</script>

@@ -193,6 +193,38 @@
     /* drawing */
     const fig = el('div', 'fig'); fig.innerHTML = (opts.banner ? '<div class="banner">' + opts.banner + '</div>' : '') + def.view.svg(I); mid.appendChild(fig);
     const svg = fig.querySelector('svg'); svg.classList.add('sv');
+    // Use SVG design units at 1:1 unless the operator explicitly fits the drawing.
+    const nativeWidth = svg.viewBox.baseVal.width;
+    const viewport = el('div','drawing-window');
+    viewport.tabIndex = 0;
+    viewport.setAttribute('role','region');
+    viewport.setAttribute('aria-label','Scrollable equipment drawing');
+    const tools = el('div','drawing-tools','<span>Scroll or swipe to explore</span><button type="button" aria-label="Zoom out drawing">−</button><output aria-live="polite"></output><button type="button" aria-label="Zoom in drawing">+</button><button type="button">100%</button><button type="button">Fit width</button>');
+    fig.append(tools,viewport);
+    viewport.append(svg);
+    const [minus,plus,reset,fit] = tools.querySelectorAll('button');
+    function resizeDrawing(percent) {
+      const old = svg.getBoundingClientRect();
+      const centre = (offset,size,total) => total <= size ? .5 : (offset + size/2)/total;
+      const x = centre(viewport.scrollLeft,viewport.clientWidth,old.width);
+      const y = centre(viewport.scrollTop,viewport.clientHeight,old.height);
+      svg.style.width = percent ? nativeWidth * percent / 100 + 'px' : '100%';
+      svg.style.height = 'auto';
+      const size = svg.getBoundingClientRect();
+      viewport.scrollLeft = x * size.width - viewport.clientWidth/2;
+      viewport.scrollTop = y * size.height - viewport.clientHeight/2;
+      tools.querySelector('output').textContent = percent ? percent+'%' : 'Fit';
+      minus.disabled = percent === 25;
+      plus.disabled = percent === 300;
+      fit.setAttribute('aria-pressed',String(!percent));
+    }
+    const adjust = delta => resizeDrawing(Math.max(25,Math.min(300,Math.round(svg.getBoundingClientRect().width/nativeWidth*100)+delta)));
+    plus.onclick = () => adjust(25);
+    minus.onclick = () => adjust(-25);
+    reset.onclick = () => resizeDrawing(100);
+    fit.onclick = () => resizeDrawing(0);
+    resizeDrawing(100);
+    viewport.scrollTo(0,0);
     const hl = svg.querySelector('.hl');
     const q = (id) => svg.querySelector('#' + id);
     const gau = el('div', 'gau'); mid.appendChild(gau);
